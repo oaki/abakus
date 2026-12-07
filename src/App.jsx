@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import Abacus from './components/Abacus';
 import { generateProblem, getAbacusValue, generateSolutionSteps } from './utils/mathEngine';
 import './styles/abacus.css';
@@ -19,7 +19,7 @@ const INITIAL_RODS = [
 
 function App() {
   const [level, setLevel] = useState(1);
-  const [problem, setProblem] = useState(null);
+  const [problem, setProblem] = useState(() => generateProblem(1));
   const [rodsState, setRodsState] = useState(INITIAL_RODS);
   const [message, setMessage] = useState({ text: '', type: '' });
 
@@ -28,16 +28,20 @@ function App() {
   const [tutorialSteps, setTutorialSteps] = useState([]);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
 
-  const loadNewProblem = useCallback(() => {
-    setProblem(generateProblem(level));
+  // A new problem is loaded from event handlers, not from an effect,
+  // so a level change renders once instead of cascading.
+  const loadNewProblem = useCallback((forLevel = level) => {
+    setProblem(generateProblem(forLevel));
     setRodsState(INITIAL_RODS.map(r => ({ ...r })));
     setMessage({ text: '', type: '' });
     setTutorialMode(false);
   }, [level]);
 
-  useEffect(() => {
-    loadNewProblem();
-  }, [loadNewProblem]);
+  const changeLevel = (newLevel) => {
+    if (tutorialMode || newLevel === level) return;
+    setLevel(newLevel);
+    loadNewProblem(newLevel);
+  };
 
   const handleRodChange = (index, newRodState) => {
     const newRods = [...rodsState];
@@ -116,9 +120,7 @@ function App() {
           <button 
             key={l.id} 
             className={`level-btn ${level === l.id ? 'active' : ''}`}
-            onClick={() => {
-              if (!tutorialMode) setLevel(l.id);
-            }}
+            onClick={() => changeLevel(l.id)}
             disabled={tutorialMode}
           >
             {l.name}
@@ -144,7 +146,7 @@ function App() {
           </button>
         ) : (
           <>
-            <button className="btn btn-secondary" onClick={loadNewProblem}>
+            <button className="btn btn-secondary" onClick={() => loadNewProblem()}>
               New problem
             </button>
             <button className="btn btn-secondary" onClick={startTutorial}>
